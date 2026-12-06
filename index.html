@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binance Real Fake Candle Scanner</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#0b0e14;
+ color:white;
+ font-family:Arial,sans-serif;
+ padding:15px;
+}
+
+.container{
+ max-width:750px;
+ margin:auto;
+}
+
+header{
+ text-align:center;
+ padding:20px 10px;
+ background:#181a20;
+ border-radius:15px;
+ margin-bottom:20px;
+}
+
+h2{color:#fcd535;margin:5px}
+.subtitle{color:#999;font-size:13px}
+
+.panel,.result{
+ background:#111827;
+ border:1px solid #252d3b;
+ border-radius:16px;
+ padding:18px;
+ margin-bottom:18px;
+}
+
+label{
+ display:block;
+ color:#9ca3af;
+ margin:12px 0 8px;
+}
+
+input,select{
+ width:100%;
+ padding:16px;
+ border-radius:12px;
+ border:1px solid #30394a;
+ background:#080d19;
+ color:white;
+ font-size:17px;
+ outline:none;
+}
+
+button{
+ width:100%;
+ padding:17px;
+ margin-top:18px;
+ background:#fcd535;
+ border:0;
+ border-radius:12px;
+ font-size:17px;
+ font-weight:bold;
+ cursor:pointer;
+}
+
+.status{
+ text-align:center;
+ color:#00c8e8;
+ margin-top:15px;
+ font-size:14px;
+}
+
+.card-title{
+ text-align:center;
+ color:#00c8e8;
+ font-size:19px;
+ font-weight:bold;
+ margin:10px 0 22px;
+}
+
+.signal{
+ text-align:center;
+ padding:22px 10px;
+ border-radius:15px;
+ font-size:20px;
+ font-weight:bold;
+ line-height:1.6;
+ margin-bottom:18px;
+}
+
+.green{
+ background:#082c20;
+ border:2px solid #16c784;
+ color:#16c784;
+}
+
+.red{
+ background:#30151b;
+ border:2px solid #ea3943;
+ color:#ea3943;
+}
+
+.fake{
+ background:#33250d;
+ border:2px solid #f0b90b;
+ color:#f0b90b;
+}
+
+.neutral{
+ background:#172235;
+ border:2px solid #64748b;
+ color:#cbd5e1;
+}
+
+.details{
+ color:#aeb8c7;
+ text-align:center;
+ line-height:2;
+ font-size:15px;
+}
+
+.details strong{color:white}
+
+hr{
+ border:0;
+ border-top:1px solid #30394a;
+ margin:20px 0;
+}
+
+.stats{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:10px;
+ margin-top:15px;
+}
+
+.stat{
+ background:#080d19;
+ padding:14px;
+ border-radius:10px;
+ text-align:center;
+}
+
+.stat small{
+ color:#929baa;
+ display:block;
+ margin-bottom:8px;
+}
+
+.stat b{font-size:18px}
+
+.buy{color:#16c784}
+.sell{color:#ea3943}
+
+.footer{
+ text-align:center;
+ color:#687386;
+ font-size:12px;
+ padding:15px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+<h2>BINANCE REAL / FAKE CANDLE SCANNER</h2>
+<div class="subtitle">Live Price + Real Buying / Selling Pressure</div>
+</header>
+
+<div class="panel">
+
+<label>Coin Symbol</label>
+<input id="symbol" value="DASHUSDT" placeholder="Example: BTCUSDT">
+
+<label>Timeframe</label>
+<select id="interval">
+<option value="1m">1 Minute</option>
+<option value="5m">5 Minutes</option>
+<option value="15m">15 Minutes</option>
+<option value="30m">30 Minutes</option>
+<option value="1h" selected>1 Hour</option>
+<option value="4h">4 Hours</option>
+<option value="1d">1 Day</option>
+</select>
+
+<button onclick="startScanner()">🔍 Check Karo: Candle Asli Hai Ya Fake?</button>
+
+<div class="status" id="status">Ready — Coin enter karein</div>
+
+</div>
+
+<div class="result">
+
+<div class="card-title">PICHLi (BAND) CANDLE</div>
+
+<div id="previousSignal" class="signal neutral">
+Waiting for Data...
+</div>
+
+<div id="previousDetails" class="details">
+Previous candle information
+</div>
+
+<hr>
+
+<div class="card-title">ABHI CHAL RAHI (LIVE) CANDLE</div>
+
+<div id="liveSignal" class="signal neutral">
+Waiting for Live Data...
+</div>
+
+<div id="liveDetails" class="details">
+Live candle information
+</div>
+
+</div>
+
+<div class="panel">
+
+<div class="card-title">BUY / SELL COMPARISON</div>
+
+<div class="stats">
+
+<div class="stat">
+<small>BUY PRESSURE</small>
+<b class="buy" id="buyPercent">0%</b>
+</div>
+
+<div class="stat">
+<small>SELL PRESSURE</small>
+<b class="sell" id="sellPercent">0%</b>
+</div>
+
+<div class="stat">
+<small>TOTAL VOLUME</small>
+<b id="totalVolume">$0</b>
+</div>
+
+<div class="stat">
+<small>LIVE PRICE</small>
+<b id="currentPrice">0</b>
+</div>
+
+</div>
+
+</div>
+
+<div class="footer">
+Binance Spot Market Data • Auto Update Every 3 Seconds
+</div>
+
+</div>
+
+<script>
+
+let timer=null;
+let busy=false;
+
+const $ = id => document.getElementById(id);
+
+function money(value){
+ if(value>=1000000000)
+ return "$"+(value/1000000000).toFixed(2)+"B";
+
+ if(value>=1000000)
+ return "$"+(value/1000000).toFixed(2)+"M";
+
+ if(value>=1000)
+ return "$"+(value/1000).toFixed(2)+"K";
+
+ return "$"+value.toFixed(2);
+}
+
+function priceFormat(value){
+ return Number(value).toLocaleString("en-US",{
+ maximumFractionDigits:8
+ });
+}
+
+function percentage(value){
+ return (value>=0?"+":"")+value.toFixed(2)+"%";
+}
+
+function analyze(candle){
+
+ const open=Number(candle[1]);
+ const close=Number(candle[4]);
+ const quoteVolume=Number(candle[7]);
+ const buy=Number(candle[10]);
+ const sell=Math.max(0,quoteVolume-buy);
+
+ const change=((close-open)/open)*100;
+
+ const buyPercent=quoteVolume>0?
+ (buy/quoteVolume)*100:0;
+
+ const sellPercent=100-buyPercent;
+
+ const priceUp=close>open;
+ const priceDown=close<open;
+
+ let type="neutral";
+ let title="NEUTRAL CANDLE";
+
+ if(priceUp && buyPercent>50){
+  type="green";
+  title="✅ ASLI GREEN — price upar, paisa bhi andar aya";
+ }
+
+ else if(priceDown && sellPercent>50){
+  type="red";
+  title="✅ ASLI RED — price neeche, paisa bhi bahar gaya";
+ }
+
+ else if(priceUp && sellPercent>50){
+  type="fake";
+  title="⚠️ FAKE GREEN — price upar, selling pressure zyada";
+ }
+
+ else if(priceDown && buyPercent>50){
+  type="fake";
+  title="⚠️ FAKE RED — price neeche, buying pressure zyada";
+ }
+
+ else if(priceUp){
+  type="neutral";
+  title="MIXED GREEN — buying confirmation nahi";
+ }
+
+ else if(priceDown){
+  type="neutral";
+  title="MIXED RED — selling confirmation nahi";
+ }
+
+ return {
+  open,close,quoteVolume,buy,sell,
+  buyPercent,sellPercent,change,type,title
+ };
+
+}
+
+function showCandle(data,signalId,detailsId,label){
+
+ const signal=$(signalId);
+ const details=$(detailsId);
+
+ signal.className="signal "+data.type;
+ signal.textContent=data.title;
+
+ details.innerHTML=`
+ Candle: <strong>${label}</strong><br>
+ Open: <strong>${priceFormat(data.open)}</strong><br>
+ Close: <strong>${priceFormat(data.close)}</strong><br>
+ Price: <strong>${percentage(data.change)}</strong><br>
+ Kul paisa (is candle me): <strong>${money(data.quoteVolume)}</strong><br>
+ <span class="buy">BUY: ${money(data.buy)} (${data.buyPercent.toFixed(1)}%)</span>
+ •
+ <span class="sell">SELL: ${money(data.sell)} (${data.sellPercent.toFixed(1)}%)</span>
+ `;
+}
+
+async function fetchCandles(symbol,interval){
+
+ const urls=[
+ `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=3`,
+ `https://api1.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=3`
+ ];
+
+ let lastError;
+
+ for(const url of urls){
+  try{
+   const response=await fetch(url);
+
+   if(!response.ok){
+    throw new Error("Binance API Error: "+response.status);
+   }
+
+   return await response.json();
+
+  }catch(error){
+   lastError=error;
+  }
+ }
+
+ throw lastError;
+}
+
+async function updateScanner(){
+
+ if(busy)return;
+
+ busy=true;
+
+ const symbol=$("symbol").value.trim().toUpperCase();
+ const interval=$("interval").value;
+
+ try{
+
+  const candles=await fetchCandles(symbol,interval);
+
+  if(!Array.isArray(candles)||candles.length<2){
+   throw new Error("Candle data available nahi");
+  }
+
+  // Second last candle is closed.
+  // Last candle is currently running.
+
+  const previous=candles[candles.length-2];
+  const live=candles[candles.length-1];
+
+  const prevData=analyze(previous);
+  const liveData=analyze(live);
+
+  showCandle(
+   prevData,
+   "previousSignal",
+   "previousDetails",
+   new Date(previous[0]).toLocaleTimeString()
+  );
+
+  showCandle(
+   liveData,
+   "liveSignal",
+   "liveDetails",
+   new Date(live[0]).toLocaleTimeString()
+  );
+
+  $("buyPercent").textContent=liveData.buyPercent.toFixed(1)+"%";
+  $("sellPercent").textContent=liveData.sellPercent.toFixed(1)+"%";
+
+  $("totalVolume").textContent=money(liveData.quoteVolume);
+
+  $("currentPrice").textContent=priceFormat(liveData.close);
+
+  $("status").textContent=
+   "🟢 LIVE DATA CONNECTED — "+symbol+" — "+interval;
+
+ }catch(error){
+
+  $("status").textContent="🔴 Error: "+error.message;
+
+ }
+
+ finally{
+  busy=false;
+ }
+
+}
+
+function startScanner(){
+
+ if(timer)clearInterval(timer);
+
+ const symbol=$("symbol").value.trim().toUpperCase();
+
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol)){
+  $("status").textContent="Valid Binance symbol enter karein";
+  return;
+ }
+
+ $("symbol").value=symbol;
+
+ updateScanner();
+
+ timer=setInterval(updateScanner,3000);
+
+}
+
+startScanner();
+
+</script>
+
+</body>
+</html>
